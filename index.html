@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collage Dashboard - Đào tạo CASAN FPT HCM 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --fpt-blue: #005088;
+            --fpt-orange: #F37021;
+            --fpt-green: #11CAA0;
+            --blue-80: rgba(0, 80, 136, 0.8);
+            --blue-60: rgba(0, 80, 136, 0.6);
+            --blue-20: rgba(0, 80, 136, 0.2);
+            --orange-80: rgba(243, 112, 33, 0.8);
+            --orange-60: rgba(243, 112, 33, 0.6);
+            --orange-20: rgba(243, 112, 33, 0.2);
+            --green-80: rgba(17, 202, 160, 0.8);
+            --green-60: rgba(17, 202, 160, 0.6);
+            --green-20: rgba(17, 202, 160, 0.2);
+            --bg-page: #FFFFFF;
+            --bg-module: #f0f0f0; 
+            --text-main: #1E293B;
+            --text-sub: #64748B;
+            --border: #E2E8F0;
+        }
+
+        body {
+            background-color: var(--bg-page);
+            font-family: 'Inter', sans-serif;
+            color: var(--text-main);
+            line-height: 1.25;
+            padding-bottom: 50px;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4, .kpi-value, .module-title, th, .unit-name, .gauge-value {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 700;
+        }
+
+        .overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 30, 50, 0.8); backdrop-filter: blur(5px);
+            z-index: 999; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .overlay.active { display: block; opacity: 1; }
+
+        .dashboard-container { max-width: 1440px; margin: 0 auto; padding: 40px 30px; }
+
+        .dashboard-grid {
+            display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; grid-auto-flow: dense;
+        }
+
+        .header {
+            background-color: var(--bg-module);
+            display: flex; justify-content: space-between; align-items: flex-end;
+            padding: 30px 40px; border-radius: 16px; border-bottom: 4px solid var(--fpt-blue);
+            margin-bottom: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+        }
+        .header-title h1 { font-size: 32px; color: var(--fpt-blue); margin-bottom: 5px; letter-spacing: -0.5px; }
+        .header-title h1 span { color: var(--fpt-orange); }
+        .header-title p { color: var(--text-sub); font-size: 16px; font-weight: 500; }
+        .header-meta { text-align: right; font-size: 14px; color: var(--text-sub); }
+
+        .module {
+            background-color: var(--bg-module);
+            border: 1px solid var(--border); border-radius: 16px;
+            padding: 24px; position: relative; cursor: zoom-in;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            overflow: hidden; display: flex; flex-direction: column;
+        }
+        .module:hover {
+            transform: translateY(-5px) scale(1.01);
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.08); border-color: var(--fpt-blue);
+        }
+        .module-body { flex-grow: 1; }
+
+        .close-btn {
+            display: none; position: absolute; top: 20px; right: 20px;
+            background: var(--fpt-orange); color: white; border: none;
+            border-radius: 50%; width: 36px; height: 36px; font-size: 18px;
+            cursor: pointer; z-index: 1001; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .close-btn:hover { background: #d95a12; }
+
+        .module.expanded {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 90vw; max-width: 1100px; max-height: 90vh;
+            z-index: 1000; cursor: default; overflow-y: auto;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); padding: 40px;
+        }
+        .module.expanded:hover { transform: translate(-50%, -50%); }
+        .module.expanded .close-btn { display: flex; align-items: center; justify-content: center; }
+        
+        .col-12 { grid-column: span 12; }
+        .col-8 { grid-column: span 8; }
+        .col-6 { grid-column: span 6; }
+        .col-4 { grid-column: span 4; }
+
+        .module-title { font-size: 18px; color: var(--fpt-blue); margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .module-title::before { content: ''; display: block; width: 6px; height: 20px; background-color: var(--fpt-orange); border-radius: 4px; }
+
+        .kpi-row { display: flex; gap: 16px; flex-wrap: wrap; width: 100%; }
+        .kpi-card { flex: 1; min-width: 150px; padding: 20px; border-radius: 12px; background: white; text-align: center; border-bottom: 4px solid var(--fpt-blue); box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .kpi-card.orange { border-bottom-color: var(--fpt-orange); }
+        .kpi-card.green { border-bottom-color: var(--fpt-green); }
+        .kpi-value { font-size: 38px; color: var(--fpt-blue); line-height: 1.1; margin-bottom: 5px; }
+        .kpi-value span { font-size: 20px; color: var(--text-sub); }
+        .kpi-label { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-sub); letter-spacing: 0.5px; }
+        .kpi-sub { font-size: 11px; color: #94A3B8; margin-top: 5px; }
+
+        .rating-item, .hbar-item, .conf-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .rating-label, .hbar-label, .conf-label { font-size: 13px; font-weight: 600; color: var(--text-main); width: 180px; flex-shrink: 0; line-height: 1.3; }
+        .rating-bar-wrap, .hbar-wrap, .conf-bar-wrap { flex: 1; height: 20px; background: white; border-radius: 6px; overflow: hidden; }
+        .rating-bar-fill, .hbar-fill, .conf-bar { height: 100%; border-radius: 6px; display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; font-size: 11px; font-weight: 700; color: white; }
+        .rating-score, .hbar-count, .conf-count { font-size: 14px; font-weight: 700; color: var(--fpt-blue); width: 40px; text-align: right; flex-shrink: 0; }
+        .rating-stars { display: flex; gap: 2px; width: 70px; flex-shrink: 0; }
+        .star { font-size: 12px; } .star.full { color: var(--fpt-orange); } .star.empty { color: #CBD5E1; }
+
+        .unit-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .unit-cell { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 15px 10px; text-align: center; }
+        .unit-name { font-size: 15px; color: var(--fpt-orange); }
+        .unit-count { font-size: 24px; font-weight: 800; color: var(--fpt-blue); display: block; margin: 5px 0; }
+        .unit-pct { font-size: 11px; color: var(--text-sub); font-weight: 600; }
+
+        .donut-wrap { display: flex; align-items: center; justify-content: center; gap: 30px; padding: 10px 0; }
+        .donut-legend { display: flex; flex-direction: column; gap: 10px; }
+        .legend-item { display: flex; align-items: center; gap: 10px; }
+        .legend-dot { width: 12px; height: 12px; border-radius: 4px; flex-shrink: 0; }
+        .legend-label { font-size: 13px; color: var(--text-main); font-weight: 500; }
+        .legend-count { font-size: 14px; font-weight: 700; color: var(--fpt-blue); margin-left: auto; }
+
+        .plan-section { background: white; border-radius: 12px; padding: 20px; margin-bottom: 16px; border-left: 5px solid var(--fpt-blue); box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+        .plan-section.orange { border-left-color: var(--fpt-orange); }
+        .plan-section.green { border-left-color: var(--fpt-green); }
+        .plan-section h3 { font-size: 15px; color: var(--text-main); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .plan-section ul { padding-left: 20px; }
+        .plan-section li { font-size: 13px; color: var(--text-main); margin-bottom: 8px; line-height: 1.4; }
+
+        .comment-list { display: flex; flex-direction: column; gap: 12px; }
+        .comment-item { background: white; border-left: 4px solid var(--fpt-orange); border-radius: 0 8px 8px 0; padding: 16px; font-size: 13px; color: var(--text-main); box-shadow: 0 2px 5px rgba(0,0,0,0.02); line-height: 1.4; }
+        .comment-item.positive { border-left-color: var(--fpt-green); }
+        .comment-item.suggestion { border-left-color: var(--fpt-blue); }
+        .comment-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px; }
+        .tag-positive { background: var(--green-20); color: var(--fpt-green); }
+        .tag-suggestion { background: var(--blue-20); color: var(--fpt-blue); }
+        .tag-note { background: var(--orange-20); color: var(--fpt-orange); }
+        
+        canvas { width: 100% !important; max-height: 350px; }
+
+        @media (max-width: 1024px) {
+            .col-8, .col-6, .col-4 { grid-column: span 12; }
+            .kpi-row { grid-template-columns: repeat(2, 1fr); }
+            .unit-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="overlay" id="overlay"></div>
+
+    <div class="dashboard-container">
+        
+        <header class="header">
+            <div class="header-title">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/1/11/FPT_logo_2010.svg" alt="FPT Logo" style="height: 60px; margin-bottom: 15px; display: block;">
+                <h1>LeaderTalk · <span>CASAN</span> Dashboard</h1>
+                <p>Chuẩn Năng Lực AI-Native Toàn Tập Đoàn FPT | Dữ liệu thực tế 2026</p>
+            </div>
+            <div class="header-meta">
+                <div style="background: var(--orange-20); color: var(--fpt-orange); padding: 6px 14px; border-radius: 20px; font-weight: 700; margin-bottom: 10px; display: inline-block; font-size: 13px;">📊 CASAN DASHBOARD KHU VỰC HCM</div>
+                <p>Tổng hợp từ <strong>131</strong> phản hồi thực tế / <strong>259</strong> Sĩ số Check-in</p>
+                <p>Đối tượng: Lãnh đạo cấp cao & Cán bộ quản lý</p>
+            </div>
+        </header>
+
+        <div class="dashboard-grid">
+
+            <section class="module col-12" style="border-color: var(--fpt-green); border-width: 2px;">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title" style="color: var(--fpt-green);"><i class="fa-solid fa-chart-line" style="margin-right: 5px;"></i> Phân tích Hiệu quả Đào tạo & Mức độ Chuyển đổi</h2>
+                
+                <div class="kpi-row" style="margin-bottom: 20px;">
+                    <div class="kpi-card green" style="background: var(--green-20); border: none;">
+                        <div class="kpi-value" style="color: var(--fpt-green);">64.1%</div>
+                        <div class="kpi-label">Sẵn sàng ứng dụng CASAN</div>
+                        <div class="kpi-sub">Học viên tự tin ở Mức 4 và Mức 5</div>
+                    </div>
+                    <div class="kpi-card orange">
+                        <div class="kpi-value">4.62<span>/5</span></div>
+                        <div class="kpi-label">Hữu ích thực tiễn</div>
+                        <div class="kpi-sub">Điểm số nội dung áp dụng thực tế</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-value">4.73<span>/5</span></div>
+                        <div class="kpi-label">Hiệu quả truyền đạt</div>
+                        <div class="kpi-sub">Phương pháp chuyên môn của Diễn giả</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 24px; align-items: center; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 300px; padding: 20px; background: white; border-radius: 12px; border: 1px solid var(--border);">
+                        <h3 style="font-size: 14px; margin-bottom: 15px; color: var(--text-sub);">Khoảng cách Chuyển đổi hành động (Action Gap)</h3>
+                        <div class="hbar-item">
+                            <div class="hbar-label" style="width: 150px;">Lý thuyết (Kiến thức Diễn giả)</div>
+                            <div class="hbar-wrap"><div class="hbar-fill" style="width: 96.4%; background: var(--fpt-blue);">4.82/5</div></div>
+                        </div>
+                        <div class="hbar-item">
+                            <div class="hbar-label" style="width: 150px;">Thực hành (Tự tin ứng dụng)</div>
+                            <div class="hbar-wrap"><div class="hbar-fill" style="width: 76.6%; background: var(--fpt-orange);">3.83/5</div></div>
+                        </div>
+                        <p style="font-size: 11px; color: var(--text-sub); font-style: italic; margin-top: 5px;">* Ghi chú: Khoảng cách (Gap) giữa Lý thuyết (4.82) và Mức độ Tự tin thực hành (3.83) cho thấy dù Diễn giả truyền đạt xuất sắc, các lãnh đạo vẫn cần bộ tài liệu hướng dẫn cụ thể (Hands-on) hoặc Pilot chuyên sâu để thực sự tự tin áp dụng CASAN tại bộ phận.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module col-12" style="background: transparent; border: none; padding: 0; box-shadow: none;">
+                <div class="kpi-row">
+                    <div class="kpi-card">
+                        <div class="kpi-value">131</div>
+                        <div class="kpi-label">Học viên phản hồi</div>
+                        <div class="kpi-sub">Đại diện từ 13 đơn vị FPT</div>
+                    </div>
+                    <div class="kpi-card orange">
+                        <div class="kpi-value">4.68<span>/5</span></div>
+                        <div class="kpi-label">Đánh giá Nội dung</div>
+                        <div class="kpi-sub">Mục tiêu đạt so với kỳ vọng</div>
+                    </div>
+                    <div class="kpi-card green">
+                        <div class="kpi-value">4.47<span>/5</span></div>
+                        <div class="kpi-label">Đánh giá Usecases</div>
+                        <div class="kpi-sub">Tính hữu ích & thực tiễn Usecase</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-value">4.75<span>/5</span></div>
+                        <div class="kpi-label">Chất lượng tổ chức</div>
+                        <div class="kpi-sub">Khâu tổ chức CT của FCU</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module col-8">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Đánh giá định lượng chi tiết (Thang điểm 5)</h2>
+                <div class="module-body" id="ratings-container"></div>
+            </section>
+
+            <section class="module col-4">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Phân bổ Đơn vị phản hồi khảo sát</h2>
+                <div class="module-body">
+                    <div class="unit-grid" id="unit-grid"></div>
+                    <div style="margin-top:20px; padding-top:20px; border-top:1px solid var(--border);" id="unit-bars">
+                        <div style="font-size:12px; font-weight:700; color:var(--text-sub); margin-bottom:15px; text-transform:uppercase;">Top 4 đơn vị đông nhất (Khảo sát)</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BIỂU ĐỒ TỈ LỆ THAM DỰ CHECK-IN ĐÃ ĐƯỢC CẬP NHẬT -->
+            <section class="module col-12">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Sơ đồ Tỉ lệ Sĩ số Tham dự (Check-in Thực tế)</h2>
+                <canvas id="attendanceChart"></canvas>
+                <p style="font-size: 12px; color: var(--text-sub); text-align: center; margin-top: 10px;">Thống kê dựa trên dữ liệu Check-in thực tế của 259 cán bộ quản lý tham dự tại HCM.</p>
+            </section>
+
+            <!-- BIỂU ĐỒ TỈ LỆ TÂM ĐẮC USECASE ĐÃ ĐƯỢC CẬP NHẬT -->
+            <section class="module col-12">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <div style="display: flex; gap: 24px;">
+                    <div style="flex: 1;">
+                        <h2 class="module-title">Sơ đồ Tỉ lệ Tâm đắc Usecase</h2>
+                        <canvas id="usecaseChart"></canvas>
+                        <div style="text-align:center; margin-top:15px; font-weight:600; color:var(--fpt-green); background: white; padding: 10px; border-radius: 8px;">
+                            ✓ Lớp học đảo ngược chiếm 44.1% sự quan tâm
+                        </div>
+                    </div>
+                    <div style="flex: 1; display: flex; flex-direction: column;">
+                        <h2 class="module-title">Usecase tâm đắc nhất từ học viên</h2>
+                        <div class="module-body" id="usecase-bars" style="flex-grow: 1; display: flex; flex-direction: column; justify-content: center;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module col-6">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Nội dung cốt lõi mang giá trị lớn nhất</h2>
+                <div class="module-body" id="content-value-bars"></div>
+            </section>
+
+            <section class="module col-6">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Mức độ hiểu qua phân tích Usecase</h2>
+                <div class="module-body">
+                    <div class="donut-wrap" id="clarity-donut"></div>
+                    <div style="text-align:center; margin-top:15px; font-weight:600; color:var(--fpt-green); background: white; padding: 10px; border-radius: 8px;">
+                        ✓ 89.3% học viên thấy Rõ ràng & Khá rõ ràng
+                    </div>
+                </div>
+            </section>
+
+            <section class="module col-6">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Mức độ tự tin dẫn dắt chuyển đổi AI</h2>
+                <div class="module-body" id="confidence-chart"></div>
+                <div style="text-align:center; margin-top:15px; padding: 15px; background: white; border-radius: 12px; border: 1px solid var(--border);">
+                    <div style="font-size:12px; font-weight:700; color:var(--text-sub); text-transform:uppercase;">Điểm tự tin trung bình</div>
+                    <div style="font-size:36px; font-family:'Montserrat'; font-weight:800; color:var(--fpt-orange); line-height:1;">3.83<span style="font-size:18px; color:var(--text-sub);">/5</span></div>
+                </div>
+            </section>
+
+            <section class="module col-6">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Định hướng Hành động ưu tiên (30 ngày)</h2>
+                <div class="module-body" id="action-themes"></div>
+            </section>
+            
+            <section class="module col-12">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Mục tiêu & Kế hoạch hành động cụ thể từ học viên (Kế hoạch 30 ngày)</h2>
+                <div class="module-body">
+                    <p style="font-size: 13px; color: var(--text-sub); margin-bottom: 20px;">Dữ liệu phản hồi của 131 học viên khu vực HCM cho thấy 4 nhóm chiến lược cốt lõi sẽ được triển khai tại các đơn vị:</p>
+                    
+                    <div class="plan-section">
+                        <h3><i class="fa-solid fa-map-location-dot" style="color: var(--fpt-blue);"></i> 1. Rà soát tổng thể & Đánh giá mức độ trưởng thành (Mapping)</h3>
+                        <ul>
+                            <li><strong>Phản hồi thực tế:</strong> <i>"Rà soát, đánh giá hiện trạng của đơn vị so sánh khung CASAN", "Rà soát và đánh giá lại level Casan tại đơn vị mình"</i>.</li>
+                            <li><strong>Hành động:</strong> Lãnh đạo cấp trung nhận thức rõ việc cần định vị hiện tại của bộ phận/CTTV vào Khung 5 mức độ để xác định các Gap năng lực trước khi áp dụng diện rộng.</li>
+                        </ul>
+                    </div>
+
+                    <div class="plan-section orange">
+                        <h3><i class="fa-solid fa-database" style="color: var(--fpt-orange);"></i> 2. Chuẩn hóa Hạ tầng Dữ liệu & Quy hoạch Tool AI</h3>
+                        <ul>
+                            <li><strong>Phản hồi thực tế:</strong> <i>"Thực hiện build và xây dựng dần tool AI chính mình", "Chuẩn hóa thư viện kinh nghiệm và kiến thức trong công việc"</i>.</li>
+                            <li><strong>Hành động:</strong> Phản ánh đúng tinh thần của bài giảng Harness Engineering và Tiêu chuẩn dữ liệu, người học muốn quy hoạch lại tài nguyên nội bộ, đảm bảo tiêu chuẩn dữ liệu sạch và sống trước khi đưa AI vào xử lý.</li>
+                        </ul>
+                    </div>
+
+                    <div class="plan-section green">
+                        <h3><i class="fa-solid fa-users-gear" style="color: var(--fpt-green);"></i> 3. Đào tạo nội bộ, Truyền thông & Lan tỏa (Mass)</h3>
+                        <ul>
+                            <li><strong>Phản hồi thực tế:</strong> <i>"Chuỗi đào tạo tại FTEL", "Truyền đạt lại Casan cho công ty"</i>.</li>
+                            <li><strong>Hành động:</strong> Nhu cầu nhân rộng mô hình rất cao. Cán bộ tham gia muốn đóng vai trò là "Giảng viên nội bộ" hoặc đại sứ để lan tỏa PPL CASAN xuống nhân sự cấp dưới, thống nhất mindset toàn đơn vị.</li>
+                        </ul>
+                    </div>
+
+                    <div class="plan-section">
+                        <h3><i class="fa-solid fa-robot" style="color: var(--fpt-blue);"></i> 4. Tìm hiểu chuyên sâu & Thử nghiệm Pilot Usecase</h3>
+                        <ul>
+                            <li><strong>Phản hồi thực tế:</strong> <i>"Sẽ bắt tay nghiên cứu ứng dụng ngay", "Rà soát, thử nghiệm use case", "Tìm hiểu kĩ hơn để triển khai"</i>.</li>
+                            <li><strong>Hành động:</strong> Áp dụng phương pháp "quick-win" để tìm kiếm giá trị ngay lập tức, tập trung vào thử nghiệm các nhóm quy trình nhỏ gọn trước khi nhân rộng quy mô lớn.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module col-12">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Feedback Đánh giá về Usecase từ Học viên</h2>
+                <div class="dashboard-grid" style="gap: 16px;">
+                    <div class="col-6 comment-list">
+                        <div class="comment-item positive">
+                            <div class="comment-tag tag-positive">Điểm Tích cực (Thực tiễn & Demo)</div>
+                            <p style="font-weight: 500; margin-bottom: 5px;">"Nhiều usecases thực tiễn và có Demo trực quan"</p>
+                            <p style="color: var(--text-sub); font-style: italic;">Học viên đánh giá cao việc có đa dạng Usecase thực tế từ Giáo dục, An toàn Thông tin đến Ô tô. Đặc biệt ấn tượng vì <i>"Use case có demo thực tiễn"</i>, giúp dễ hình dung cách thức vận hành.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="col-6 comment-list">
+                        <div class="comment-item suggestion">
+                            <div class="comment-tag tag-suggestion">Khuyến nghị Cải thiện (Đa dạng hóa & Thời lượng)</div>
+                            <p style="font-weight: 500; margin-bottom: 5px;">"Cần thêm thời gian và đa dạng mảng nghiệp vụ hơn"</p>
+                            <p style="color: var(--text-sub); font-style: italic;">Phản hồi chỉ ra: <i>"Cần thêm nhiều use cases nhiều mảng để làm rõ ý thêm các cấp độ"</i> và <i>"Xin cập nhật thêm các use case thực hiện nâng mức áp dụng theo 5 quy trình"</i>. Ngoài ra, do chương trình dài nên <i>"cần thời gian nhiều hơn cho các use cases"</i>, thậm chí có 1 usecase bị lướt qua do thiếu thời gian.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module col-6">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Phản hồi Tích cực chi tiết từ học viên</h2>
+                <div class="module-body comment-list">
+                    
+                    <div class="comment-item positive">
+                        <div class="comment-tag tag-positive">Trình độ & Kiến thức Diễn giả (4.82/5)</div>
+                        <p style="font-weight: 500; margin-bottom: 5px;">Điểm số cao nhất trong các tiêu chí đánh giá</p>
+                        <p style="color: var(--text-sub); font-style: italic;">Diễn giả truyền đạt kiến thức cực kỳ sâu sắc, trình bày mạch lạc (4.73/5). Học viên có niềm tin tuyệt đối vào năng lực chuyên môn và khả năng dẫn dắt của ban giảng huấn đến từ Tập đoàn.</p>
+                    </div>
+
+                    <div class="comment-item positive">
+                        <div class="comment-tag tag-positive">Khung 5 cấp độ trưởng thành CASAN</div>
+                        <p style="font-weight: 500; margin-bottom: 5px;">Nội dung mang lại giá trị lớn nhất (106 bình chọn)</p>
+                        <p style="color: var(--text-sub); font-style: italic;">Khung đánh giá 5 cấp độ CASAN cùng với <i>"Harness Engineering"</i> cung cấp một tầm nhìn hệ thống, mạch lạc, giúp lãnh đạo CTTV định vị chính xác bộ phận của mình đang nằm ở đâu trên hành trình tiến tới AI-Native.</p>
+                    </div>
+
+                    <div class="comment-item positive">
+                        <div class="comment-tag tag-note">Công tác Tổ chức Chương trình (4.75/5)</div>
+                        <p style="font-weight: 500; margin-bottom: 5px;">"Xin cảm ơn BTC và các anh chị đã tổ chức buổi chia sẻ"</p>
+                        <p style="color: var(--text-sub); font-style: italic;">Khâu hậu cần, phụ trách chương trình của ban tổ chức nhận được sự hài lòng rất cao, thể hiện sự chuyên nghiệp, chuẩn bị tài liệu kỹ lưỡng (4.72/5) phục vụ lượng lớn quản lý tham dự.</p>
+                    </div>
+
+                </div>
+            </section>
+            
+            <section class="module col-6">
+                <button class="close-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="module-title">Đề xuất cải tiến & Thách thức triển khai</h2>
+                <div class="module-body comment-list">
+                    
+                    <div class="comment-item suggestion">
+                        <div class="comment-tag tag-suggestion">Khó khăn trong việc Chuyển hóa & Áp dụng diện rộng</div>
+                        <p style="font-weight: 500; margin-bottom: 5px;">"Tiếp tục áp dụng mô hình Casan vào các công ty thành viên"</p>
+                        <p style="color: var(--text-sub); font-style: italic; margin-bottom: 8px;">Mặc dù mục tiêu truyền đạt rất tốt, học viên vẫn mong mỏi:</p>
+                        <ol style="padding-left: 20px; font-size: 12px; color: var(--text-main);">
+                            <li><strong>Thành lập Taskforce:</strong> Cần <i>"Thành lập nhóm hỗ trợ triển khai CASAN"</i> để đồng hành tư vấn sâu sát cùng các CTTV, tránh tình trạng học xong không có nguồn lực follow-up.</li>
+                            <li><strong>Tối ưu theo chuyên ngành:</strong> Tính hữu ích Usecase (4.47/5) là điểm thấp nhất. Các đơn vị cần những framework cụ thể và các case áp dụng sát sườn với nhóm ngành Sales, R&D, Vận hành của họ hơn.</li>
+                        </ol>
+                    </div>
+
+                    <div class="comment-item suggestion">
+                        <div class="comment-tag tag-note">Góp ý về Thiết kế Thời lượng & Hậu cần Lớp học</div>
+                        <p style="font-weight: 500; margin-bottom: 5px;">Lượng kiến thức khổng lồ cần chia nhỏ và bố trí không gian</p>
+                        <p style="color: var(--text-sub); font-style: italic;">Do hàm lượng chuyên môn quá sâu (Harness, 6 tiêu chuẩn AI, 5 cấp độ), học viên kiến nghị: <i>"Nên có giải lao giữa giờ"</i>, <i>"Đề xuất tổ chức thêm nhiều buổi chia sẻ tương tự"</i> theo dạng Series để từ từ hấp thụ. Về không gian hội trường đông đúc, có phản ánh <i>"Màn hình thấp quá ko xem hết slide được"</i> và mong muốn <i>"địa điểm gần hơn"</i>.</p>
+                    </div>
+
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <script>
+        // ── DỮ LIỆU ĐƯỢC ĐỒNG BỘ CHÍNH XÁC TỪ FILE CSV KHU VỰC HCM (~131 PHẢN HỒI) ──
+        const ratings = [
+            { label: 'Trình độ, kiến thức của Diễn giả', score: 4.82 },
+            { label: 'Chất lượng tổ chức chương trình', score: 4.75 },
+            { label: 'Phương pháp trình bày Diễn giả', score: 4.73 },
+            { label: 'Chất lượng phụ trách chương trình', score: 4.72 },
+            { label: 'Chất lượng tài liệu đào tạo', score: 4.72 },
+            { label: 'Phần trình bày đạt mục tiêu', score: 4.68 },
+            { label: 'Tính hữu ích thực tiễn (Nội dung)', score: 4.62 },
+            { label: 'Tính hữu ích của Usecases', score: 4.47 }
+        ];
+
+        const units = [
+            { name: 'FSOFT', count: 38 }, { name: 'FTEL', count: 26 },
+            { name: 'FE', count: 24 }, { name: 'FRT', count: 10 },
+            { name: 'FCI', count: 6 }, { name: 'FPT IS', count: 6 },
+            { name: 'FTG', count: 5 }, { name: 'FO', count: 5 },
+            { name: 'BASE', count: 4 }, { name: 'FHO', count: 3 }
+        ];
+
+        // DỮ LIỆU USECASE ĐÃ ĐƯỢC CẬP NHẬT THEO YÊU CẦU
+        const usecases = [
+            { label: 'Lớp học đảo ngược - NXP', count: 60 },
+            { label: 'Cyber Security - PTD', count: 41 },
+            { label: 'Automotive - PQV', count: 35 }
+        ];
+        const ucColors = ['var(--fpt-orange)', 'var(--fpt-blue)', 'var(--fpt-green)'];
+
+        const contentValues = [
+            { label: 'Khung 5 cấp độ trưởng thành CASAN', count: 106 },
+            { label: 'Harness Engineering & 7 thành phần', count: 84 },
+            { label: 'Tiêu chuẩn dữ liệu 6 tiêu chuẩn AI', count: 68 },
+            { label: '6 mức độ Uỷ quyền (L0–L5)', count: 40 },
+            { label: '4 Use cases thực tế các đơn vị', count: 35 }
+        ];
+        const cvColors = ['var(--fpt-orange)', 'var(--orange-80)', 'var(--orange-60)', 'rgba(243, 112, 33, 0.4)', 'var(--orange-20)'];
+
+        const confidence = [
+            { level: 'Mức 1-2', count: 9, color: '#CBD5E1' },
+            { level: 'Mức 3', count: 38, color: 'var(--orange-60)' },
+            { level: 'Mức 4', count: 49, color: 'var(--orange-80)' },
+            { level: 'Mức 5', count: 35, color: 'var(--fpt-orange)' }
+        ];
+
+        const clarity = [
+            { label: 'Rõ ràng & thực tiễn', count: 64, color: 'var(--fpt-green)' },
+            { label: 'Khá rõ ràng', count: 53, color: 'var(--fpt-blue)' },
+            { label: 'Bình thường', count: 10, color: 'var(--fpt-orange)' },
+            { label: 'Chưa đủ cụ thể/Khó liên hệ', count: 4, color: '#CBD5E1' }
+        ];
+
+        const actionThemes = [
+            { label: 'Rà soát & Đánh giá mức độ trưởng thành', count: 38, color: 'var(--fpt-orange)' },
+            { label: 'Truyền thông & Đào tạo lan tỏa nội bộ', count: 31, color: 'var(--orange-80)' },
+            { label: 'Thử nghiệm Pilot & Use Case', count: 25, color: 'var(--fpt-blue)' },
+            { label: 'Chuẩn hóa kho Dữ liệu & Tool AI', count: 18, color: 'var(--fpt-green)' }
+        ];
+
+        // ── HÀM RENDER DỮ LIỆU ĐỘNG ──
+        // 1. Ratings
+        const ratingsContainer = document.getElementById('ratings-container');
+        ratings.forEach(r => {
+            const pct = ((r.score / 5) * 100).toFixed(0);
+            const stars = Array.from({length:5}, (_,i) => `<span class="star ${i < Math.round(r.score) ? 'full' : 'empty'}">★</span>`).join('');
+            ratingsContainer.innerHTML += `
+                <div class="rating-item">
+                    <div class="rating-label">${r.label}</div>
+                    <div class="rating-bar-wrap"><div class="rating-bar-fill" style="width:${pct}%; background: var(--fpt-orange);">${r.score}</div></div>
+                    <div class="rating-stars">${stars}</div>
+                </div>`;
+        });
+
+        // 2. Units Grid (Top 8)
+        const unitGrid = document.getElementById('unit-grid');
+        units.slice(0, 8).forEach(u => {
+            const pct = ((u.count / 131) * 100).toFixed(1);
+            unitGrid.innerHTML += `
+                <div class="unit-cell">
+                    <div class="unit-name">${u.name}</div>
+                    <span class="unit-count">${u.count}</span>
+                    <div class="unit-pct">${pct}%</div>
+                </div>`;
+        });
+
+        // 3. Units Bars
+        const unitBars = document.getElementById('unit-bars');
+        units.slice(0, 4).forEach(u => {
+            const pct = ((u.count / 38) * 100).toFixed(0);
+            unitBars.innerHTML += `
+                <div class="hbar-item" style="margin-bottom:10px;">
+                    <div class="hbar-label" style="width:60px; color:var(--fpt-orange);">${u.name}</div>
+                    <div class="hbar-wrap"><div class="hbar-fill" style="width:${pct}%; background:var(--fpt-blue);">${u.count}</div></div>
+                </div>`;
+        });
+
+        // 4. Use cases bars (for side section) - ĐÃ ĐƯỢC CẬP NHẬT
+        const ucBars = document.getElementById('usecase-bars');
+        usecases.forEach((u, i) => {
+            const pct = ((u.count / 60) * 100).toFixed(0);
+            ucBars.innerHTML += `
+                <div class="hbar-item">
+                    <div class="hbar-label" style="width:160px;" title="${u.label}">${u.label.slice(0,25)}...</div>
+                    <div class="hbar-wrap"><div class="hbar-fill" style="width:${pct}%; background:${ucColors[i]}; color: white;">${u.count}</div></div>
+                </div>`;
+        });
+
+        // 5. Content Value
+        const cvBars = document.getElementById('content-value-bars');
+        contentValues.forEach((c, i) => {
+            const pct = ((c.count / 106) * 100).toFixed(0);
+            cvBars.innerHTML += `
+                <div class="hbar-item">
+                    <div class="hbar-label" style="width:200px;" title="${c.label}">${c.label.slice(0,28)}...</div>
+                    <div class="hbar-wrap"><div class="hbar-fill" style="width:${pct}%; background:${cvColors[i]}; color:${i>=3 ? 'var(--fpt-orange)' : 'white'};">${c.count}</div></div>
+                </div>`;
+        });
+
+        // 6. Donut Chart - Clarity
+        function polarToCartesian(cx, cy, r, angle) {
+            const rad = (angle - 90) * Math.PI / 180;
+            return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+        }
+        function arcPath(cx, cy, r, startAngle, endAngle) {
+            const s = polarToCartesian(cx, cy, r, startAngle);
+            const e = polarToCartesian(cx, cy, r, endAngle);
+            const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+            return `M ${s.x} ${s.y} A ${r} ${r} 0 ${largeArc} 1 ${e.x} ${e.y}`;
+        }
+        
+        let cumPct = 0; let svgPaths = '';
+        clarity.forEach(c => {
+            const pct = c.count / 131;
+            const startAngle = cumPct * 360; const sweepAngle = pct * 360;
+            svgPaths += `<path d="${arcPath(70,70,50,startAngle,startAngle+sweepAngle)}" fill="none" stroke="${c.color}" stroke-width="24" stroke-linecap="round"/>`;
+            cumPct += pct;
+        });
+
+        const donutLegend = clarity.map(c => `
+            <div class="legend-item">
+                <div class="legend-dot" style="background:${c.color}"></div>
+                <div class="legend-label">${c.label}</div>
+                <div class="legend-count">${c.count}</div>
+            </div>`).join('');
+
+        document.getElementById('clarity-donut').innerHTML = `
+            <svg width="140" height="140" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="50" fill="none" stroke="white" stroke-width="24"/>
+                ${svgPaths}
+                <text x="70" y="76" text-anchor="middle" font-size="20" font-weight="800" font-family="Montserrat" fill="var(--fpt-blue)">89%</text>
+            </svg>
+            <div class="donut-legend">${donutLegend}</div>`;
+
+        // 7. Confidence
+        const confChart = document.getElementById('confidence-chart');
+        confidence.forEach(c => {
+            const pct = ((c.count / 49) * 100).toFixed(0);
+            confChart.innerHTML += `
+                <div class="conf-row">
+                    <div class="conf-label" style="width: 70px;">${c.level}</div>
+                    <div class="conf-bar-wrap"><div class="conf-bar" style="width:${pct}%; background:${c.color};"></div></div>
+                    <div class="conf-count" style="color:var(--fpt-orange)">${c.count}</div>
+                </div>`;
+        });
+
+        // 8. Action Themes
+        const atDiv = document.getElementById('action-themes');
+        actionThemes.forEach(a => {
+            const pct = ((a.count / 38) * 100).toFixed(0);
+            atDiv.innerHTML += `
+                <div class="hbar-item">
+                    <div class="hbar-label" style="width:230px;">${a.label}</div>
+                    <div class="hbar-wrap"><div class="hbar-fill" style="width:${pct}%; background:${a.color};">${a.count}</div></div>
+                </div>`;
+        });
+
+        // --- NEW CHARTS (Chart.js) ---
+        
+        // 9. Attendance Bar Chart (CÓ HIỂN THỊ LABEL THEO YÊU CẦU)
+        const attendanceCtx = document.getElementById('attendanceChart').getContext('2d');
+        
+        const dataLabelsPlugin = {
+            id: 'dataLabels',
+            afterDatasetsDraw(chart, args, pluginOptions) {
+                const { ctx, data } = chart;
+                ctx.save();
+                ctx.font = 'bold 12px Inter, sans-serif';
+                ctx.fillStyle = '#1E293B';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                
+                chart.getDatasetMeta(0).data.forEach((datapoint, index) => {
+                    const value = data.datasets[0].data[index];
+                    ctx.fillText(value, datapoint.x, datapoint.y - 5);
+                });
+                ctx.restore();
+            }
+        };
+
+        new Chart(attendanceCtx, {
+            type: 'bar',
+            data: {
+                labels: ['FSOFT', 'FTEL', 'FE', 'FPT IS', 'FRT', 'FPT', 'FO', 'FCI', 'FTG', 'BASE', 'Sendo', 'FHC'],
+                datasets: [{
+                    label: 'Sĩ số Check-in thực tế',
+                    data: [93, 61, 33, 14, 14, 11, 11, 9, 5, 4, 3, 1],
+                    backgroundColor: ['#005088', '#F37021', '#11CAA0', '#475569', '#64748B', '#94A3B8', '#CBD5E1', '#E2E8F0', '#E2E8F0', '#E2E8F0', '#E2E8F0', '#E2E8F0'],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                layout: {
+                    padding: { top: 25 }
+                },
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        suggestedMax: 100,
+                        grid: { color: '#E2E8F0' } 
+                    },
+                    x: { grid: { display: false } }
+                }
+            },
+            plugins: [dataLabelsPlugin]
+        });
+
+        // 10. Usecase Donut Chart (ĐÃ ĐƯỢC CẬP NHẬT)
+        const usecaseCtx = document.getElementById('usecaseChart').getContext('2d');
+        new Chart(usecaseCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Lớp học đảo ngược', 'Cyber Security', 'Automotive'],
+                datasets: [{
+                    data: [60, 41, 35],
+                    backgroundColor: ['#F37021', '#005088', '#11CAA0'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '60%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 12 } } }
+                }
+            }
+        });
+
+        // ── SCRIPT XỬ LÝ COLLAGE INTERACTIVE (EXPAND/COLLAPSE) ──
+        document.addEventListener('DOMContentLoaded', () => {
+            const modules = document.querySelectorAll('.module');
+            const overlay = document.getElementById('overlay');
+
+            modules.forEach(mod => {
+                mod.addEventListener('click', function(e) {
+                    if (e.target.closest('.close-btn') || this.classList.contains('expanded')) return;
+                    
+                    document.querySelectorAll('.module.expanded').forEach(m => m.classList.remove('expanded'));
+                    
+                    this.classList.add('expanded');
+                    overlay.classList.add('active');
+                    document.body.style.overflow = 'hidden'; 
+                });
+
+                const closeBtn = mod.querySelector('.close-btn');
+                if(closeBtn) {
+                    closeBtn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        mod.classList.remove('expanded');
+                        overlay.classList.remove('active');
+                        document.body.style.overflow = 'auto';
+                    });
+                }
+            });
+
+            overlay.addEventListener('click', () => {
+                const expanded = document.querySelector('.module.expanded');
+                if(expanded) {
+                    expanded.classList.remove('expanded');
+                    overlay.classList.remove('active');
+                    document.body.style.overflow = 'auto';
+                }
+            });
+        });
+    </script>
+</body>
+</html>
